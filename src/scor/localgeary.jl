@@ -54,12 +54,21 @@ function localgeary(x::AbstractVector{T} where T, W::SpatialWeights; permutation
     # Conditional randomizatoin
     Cperms = crand_local(permutations, z, W, localgeary_calc, rng)
     
-    larger = sum(Cperms .>= repeat(C, 1, permutations), dims = 2)
-    low = (permutations .- larger) .< larger
-    larger[low] .= permutations .- larger[low]
-    p = (larger .+ 1) ./ (permutations + 1)
-    p = vec(p)
+    # Old pvalues. "directed" alternative hypothesis.
+    #larger = sum(Cperms .>= repeat(C, 1, permutations), dims = 2)
+    #low = (permutations .- larger) .< larger
+    #larger[low] .= permutations .- larger[low]
+    #p = (larger .+ 1) ./ (permutations + 1)
+    #p = vec(p)
 
+    # Two-sided alternative hypothesis.
+    lesser = sum(Cperms .< C, dims = 2)
+    greater = sum(Cperms .> C, dims = 2)
+    p = minimum(
+        hcat(2 .* (minimum(hcat(greater, lesser), dims = 2) .+ 1) ./ (permutations .+ 1),
+         ones(n, 1)), dims = 2)
+    p = vec(p)
+    @info "The alternative hypothesis for permutation inference has been changed to two-sided in this release, which generally doubles the p-values." maxlog=1
     
     Cpermsstd = vec(std(Cperms, dims = 2, corrected = false))
     Cpermsmean = vec(mean(Cperms, dims = 2))

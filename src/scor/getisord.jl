@@ -62,12 +62,21 @@ function getisord(x::AbstractVector{T} where T, W::SpatialWeights; permutations:
     # Conditional randomizatoin
     Gperms = crand_local(permutations, x, W, getisord_calc_fun, rng)
     
-    larger = sum(Gperms .>= repeat(G, 1, permutations), dims = 2)
-    low = (permutations .- larger) .< larger
-    larger[low] .= permutations .- larger[low]
-    p = (larger .+ 1) ./ (permutations + 1)
-    p = vec(p)
+    # Old pvalues. "directed" alternative hypothesis.
+    #larger = sum(Gperms .>= repeat(G, 1, permutations), dims = 2)
+    #low = (permutations .- larger) .< larger
+    #larger[low] .= permutations .- larger[low]
+    #p = (larger .+ 1) ./ (permutations + 1)
+    #p = vec(p)
 
+    # Two-sided alternative hypothesis.
+    lesser = sum(Gperms .< G, dims = 2)
+    greater = sum(Gperms .> G, dims = 2)
+    p = minimum(
+        hcat(2 .* (minimum(hcat(greater, lesser), dims = 2) .+ 1) ./ (permutations .+ 1),
+         ones(n, 1)), dims = 2)
+    p = vec(p)
+    @info "The alternative hypothesis for permutation inference has been changed to two-sided in this release, which generally doubles the p-values." maxlog=1
     
     Gpermsstd = vec(std(Gperms, dims = 2, corrected = false))
     Gpermsmean = vec(mean(Gperms, dims = 2))

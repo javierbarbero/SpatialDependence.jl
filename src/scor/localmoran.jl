@@ -39,7 +39,6 @@ function localmoran(x::AbstractVector{T} where T, W::SpatialWeights; permutation
     end
     
     # Local Moran
-    # I = (z / m2) .* Wz
     I = zeros(n)
     for i in 1:n
         I[i] = localmoran_calc(z[i], weights(W, i), z[neighbors(W, i)]) 
@@ -48,11 +47,21 @@ function localmoran(x::AbstractVector{T} where T, W::SpatialWeights; permutation
     # Conditional randomizatoin
     Iperms = crand_local(permutations, z, W, localmoran_calc, rng)
     
-    larger = sum(Iperms .>= repeat(I, 1, permutations), dims = 2)
-    low = (permutations .- larger) .< larger
-    larger[low] .= permutations .- larger[low]
-    p = (larger .+ 1) ./ (permutations + 1)
+    # Old pvalues. "directed" alternative hypothesis.
+    #larger = sum(Iperms .>= repeat(I, 1, permutations), dims = 2)
+    #low = (permutations .- larger) .< larger
+    #larger[low] .= permutations .- larger[low]
+    #p = (larger .+ 1) ./ (permutations + 1)
+    #p = vec(p)
+
+    # Two-sided alternative hypothesis.
+    lesser = sum(Iperms .< I, dims = 2)
+    greater = sum(Iperms .> I, dims = 2)
+    p = minimum(
+        hcat(2 .* (minimum(hcat(greater, lesser), dims = 2) .+ 1) ./ (permutations .+ 1),
+         ones(n, 1)), dims = 2)
     p = vec(p)
+    @info "The alternative hypothesis for permutation inference has been changed to two-sided in this release, which generally doubles the p-values." maxlog=1
 
     Ipermsstd = vec(std(Iperms, dims = 2, corrected = false))
     Ipermsmean = vec(mean(Iperms, dims = 2))
